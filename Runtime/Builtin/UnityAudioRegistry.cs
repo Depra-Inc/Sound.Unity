@@ -23,7 +23,7 @@ namespace Depra.Sound.Unity.Builtin
 
 		public static void Remove(UnityAudioSource source) => SOURCES.Remove(source);
 
-		public static bool IsPaused(AudioMixerGroup group) => group && PAUSED_GROUPS.Contains(group);
+		public static bool IsPaused(AudioMixerGroup group) => PAUSED_GROUPS.Contains(group);
 
 		public static void SetPaused(AudioMixerGroup group, bool paused)
 		{
