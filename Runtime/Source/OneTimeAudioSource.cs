@@ -40,23 +40,26 @@ namespace Depra.Sound
 		{
 			TryStopSelfDestroy();
 			_source.Play(clip);
-			var threshold = clip.Duration + _threshold;
-			_selfDestroyCoroutine = StartCoroutine(SelfDestroy(threshold));
+			_selfDestroyCoroutine = StartCoroutine(SelfDestroy());
 		}
 
 		public void Play(IAudioClip clip, ReadOnlySpan<AudioParam> parameters)
 		{
 			TryStopSelfDestroy();
 			_source.Play(clip, parameters);
-			var threshold = clip.Duration + _threshold;
-			_selfDestroyCoroutine = StartCoroutine(SelfDestroy(threshold));
+			_selfDestroyCoroutine = StartCoroutine(SelfDestroy());
 		}
 
 		public void Stop() => _source.Stop();
 
-		private IEnumerator SelfDestroy(float duration)
+		private IEnumerator SelfDestroy()
 		{
-			yield return new WaitForSeconds(duration);
+			while (_source.IsPlaying)
+			{
+				yield return null;
+			}
+
+			yield return new WaitForSeconds(_threshold);
 
 			_source.Stop();
 			Destroy(this);

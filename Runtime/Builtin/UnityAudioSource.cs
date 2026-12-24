@@ -5,6 +5,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using UnityEngine;
+using UnityEngine.Audio;
 using static Depra.Sound.Module;
 using Debug = UnityEngine.Debug;
 
@@ -18,16 +19,49 @@ namespace Depra.Sound.Unity.Builtin
 
 		private AudioSource _source;
 		private UnityAudioClip _current;
+		private bool _paused;
+#if SOUND_EVENTS
+		private bool _awaitingFinish;
+#endif
 
 		public event Action Started;
 		public event Action<AudioStopReason> Stopped;
 
-		public bool IsPlaying => Source.isPlaying;
+		private void Awake() => UnityAudioRegistry.Add(this);
+
+		private void OnDestroy() => UnityAudioRegistry.Remove(this);
+
+		private void OnDisable()
+		{
+			// Deactivating the object stops its AudioSource.
+			if (!gameObject.activeInHierarchy)
+			{
+				_paused = false;
+			}
+		}
+
+#if SOUND_EVENTS
+		private void Update()
+		{
+			if (_awaitingFinish && !IsPlaying && !AudioListener.pause)
+			{
+				_awaitingFinish = false;
+				Stopped?.Invoke(AudioStopReason.FINISHED);
+			}
+		}
+#endif
+
+		public bool IsPlaying => _paused || Source.isPlaying;
+		internal AudioMixerGroup Group => Source.outputAudioMixerGroup;
 		IAudioClip IAudioSource.Current => _current;
 		private AudioSource Source => _source ??= GetComponent<AudioSource>();
 
 		public void Stop()
 		{
+			_paused = false;
+#if SOUND_EVENTS
+			_awaitingFinish = false;
+#endif
 			Source.Stop();
 			Stopped?.Invoke(AudioStopReason.STOPPED);
 		}
@@ -37,11 +71,7 @@ namespace Depra.Sound.Unity.Builtin
 			Guard.AgainstUnsupportedType(clip, SUPPORTED_CLIP);
 			Source.clip = _current = (UnityAudioClip)clip;
 
-			Source.Play();
-			Started?.Invoke();
-#if SOUND_EVENTS
-			Invoke(nameof(OnFinished), clip.Duration);
-#endif
+			StartSource();
 		}
 
 		public void Play(IAudioClip clip, ReadOnlySpan<AudioParam> parameters)
@@ -54,11 +84,39 @@ namespace Depra.Sound.Unity.Builtin
 				SetParameter(parameter);
 			}
 
+			StartSource();
+		}
+
+		internal void SetPaused(bool paused)
+		{
+			if (paused)
+			{
+				if (Source.isPlaying)
+				{
+					_paused = true;
+					Source.Pause();
+				}
+			}
+			else if (_paused)
+			{
+				_paused = false;
+				Source.UnPause();
+			}
+		}
+
+		private void StartSource()
+		{
+			_paused = false;
 			Source.Play();
-			Started?.Invoke();
+			if (UnityAudioRegistry.IsPaused(Group))
+			{
+				SetPaused(true);
+			}
+
 #if SOUND_EVENTS
-			Invoke(nameof(OnFinished), clip.Duration);
+			_awaitingFinish = true;
 #endif
+			Started?.Invoke();
 		}
 
 		private void SetParameter(in AudioParam parameter)
@@ -95,10 +153,6 @@ namespace Depra.Sound.Unity.Builtin
 				VerboseError($"Parameter '{parameterId}' has unexpected type '{parameter.Type}' for '{_source.name}'");
 			}
 		}
-
-#if SOUND_EVENTS
-		private void OnFinished() => Stopped?.Invoke(AudioStopReason.FINISHED);
-#endif
 
 		[Conditional("SOUND_DEBUG")]
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
