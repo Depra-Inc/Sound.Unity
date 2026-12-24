@@ -42,6 +42,7 @@ namespace Depra.Sound.Unity.Editor
 			EnsureTableState();
 			RepairDuplicateIds();
 			_tableObject.Update();
+			EditorGUILayout.PropertyField(_tableObject.FindProperty("_mixer"), true);
 			var banks = _tableObject.FindProperty("_banks");
 			_eventSearch = EditorGUILayout.TextField(" Search in Global Lookup", _eventSearch, EditorStyles.textField);
 			EnsureVisibleBankSelection(banks);

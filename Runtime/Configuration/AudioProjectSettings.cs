@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Depra.SerializeReference.Extensions;
 using Depra.Sound.Runtime;
 using UnityEngine;
 
@@ -10,6 +11,10 @@ namespace Depra.Sound
 	public sealed class AudioProjectSettings : ScriptableObject
 	{
 		[SerializeField] private List<AudioBankAsset> _banks = new();
+		[SerializeReferenceDropdown]
+		[UnityEngine.SerializeReference]
+		private IAudioMixerDescription _mixer;
+
 		[SerializeField, HideInInspector] private uint _nextEventIdLow;
 		[SerializeField, HideInInspector] private uint _nextEventIdHigh;
 		[SerializeField, HideInInspector] private bool _eventIdCounterExhausted;
@@ -17,6 +22,8 @@ namespace Depra.Sound
 		public List<AudioBankAsset> Banks => _banks;
 
 		public RuntimeAudioTable Compile() => new(_banks);
+
+		public IAudioMixer CompileMixer() => _mixer?.Compile() ?? throw new AudioMixerNotConfigured(name);
 
 		public ulong AllocateEventId(ISet<ulong> reservedIds = null, AudioBankAsset excludedBank = null)
 		{
